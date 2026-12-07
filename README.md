@@ -37,6 +37,7 @@ the maintainer reports the hardware checklist complete. Start with the [0.5 tuto
   capture the emulator output as **WAV and MP3**.
 - Screen-reader support in the firmware and emulator, with optional speech or
   live-region output. Announcements start off until connected/enabled.
+- M-Vave SMK-37 (Pro, Elite, MKE-P37) support (`BOARD=smk37`): see [SMK37.md](SMK37.md).
 
 The songs share eight playback voices; drums have four additional voices.
 Host tests do not establish worst-case FM1 playback or flash-write timing.

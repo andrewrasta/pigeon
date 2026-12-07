@@ -68,6 +68,9 @@ typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #define AL_N(n) ((uint32_t)(n) << 8)
 
 /* Product graphs need 122 rows; menus tile to the same capacity. */
+#ifndef FELUCCA_SAMPLER_ONLY
+#define FELUCCA_SAMPLER_ONLY 0
+#endif
 #define CV_ROWS (FELUCCA_SAMPLER_ONLY ? 122u : 124u)
 #define CV_MAX (240u * CV_ROWS)
 static uint16_t cv_px[CV_MAX] __attribute__((section(".pool")));

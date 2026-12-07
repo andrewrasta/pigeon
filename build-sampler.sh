@@ -17,6 +17,11 @@ export FELUCCA_USB_SAMPLE=1
 export FELUCCA_KO_MAINT=1
 ./build.sh
 "${PYTHON:-python3}" tools/pigeon_profile_audit.py build/felucca.dis
-cp build/felucca.fwsc build/pigeon.fwsc
-cp build/felucca.bin build/pigeon.bin
-printf '%s\n' 'PIGEON: build/pigeon.fwsc'
+if [ "${BOARD:-fm1}" = "smk37" ]; then
+    cp build/felucca.bin build/pigeon-smk37.bin
+    printf '%s\n' "PIGEON SMK-37: build/pigeon-smk37${MODEL:+-$MODEL}.fwsc"
+else
+    cp build/felucca.fwsc build/pigeon.fwsc
+    cp build/felucca.bin build/pigeon.bin
+    printf '%s\n' 'PIGEON: build/pigeon.fwsc'
+fi

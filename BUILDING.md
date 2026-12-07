@@ -84,6 +84,11 @@ PYTHON=.venv/bin/python sh tests/run_pigeon_tests.sh
 PYTHON=.venv/bin/python sh tests/run_pigeon_recovery_tests.sh
 ```
 
+Target board: `./build.sh smk37 all` (or `BOARD=smk37 ./build.sh`, `BOARD=smk37 ./build-sampler.sh`) builds PIGEON for the
+M-Vave SMK-37 (`build/pigeon-smk37.fwsc`; `MODEL=elite` -> `build/pigeon-smk37-elite.fwsc`, `MODEL=mke` ->
+`build/pigeon-smk37-mke.fwsc`). Controls and details: [SMK37.md](SMK37.md). Build the FM-1 target again before
+running `tests/run_tests.sh`.
+
 Recovery tests create synthetic fixtures under `build/pigeon-tests/recovery/`;
 those are not installable firmware. The broader inherited `tests/run_tests.sh`
 suite supports baseline compatibility work. Do not regenerate golden audio or

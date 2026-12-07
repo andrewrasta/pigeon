@@ -876,8 +876,13 @@ static void pigeon_layer_draw(void)
     if(ui.force)lcd_fill(0,24,240,216,T_BG);
     for(uint32_t k=0;k<4;k++){
         char label[16],value[16];
+#if BOARD_SMK37
+        str_cpy(label,l==LAYER_GLO?(k==0?"K5 S1":k==1?"K6 KIT":k==2?"K7 S2":""):
+            k==0?"K5 LEN":k==1?"K6 DIV":k==2?"K7 SWING":"K8 GATE",sizeof label);
+#else
         str_cpy(label,l==LAYER_GLO?(k==0?"K1 S1":k==1?"K2 KIT":k==2?"K3 S2":""):
             k==0?"K1 LEN":k==1?"K2 DIV":k==2?"K3 SWING":"K4 GATE",sizeof label);
+#endif
         if(l==LAYER_GLO && k>=SAMPLER_PARTS)continue;
         if(l==LAYER_GLO)fmt_int(value,trk[k].p[P_LEVEL]);
         else if(k==1)str_cpy(value,N_DIV[TSEL->p[P_SDIV]],sizeof value);

@@ -373,9 +373,27 @@ static struct { uint8_t y; uint16_t ink; char text[48]; } ko_lines[20]
 static uint8_t ko_line_n, ko_ui_valid, ko_fx_valid;
 static struct {char text[64];int32_t amount;} ko_fx_cache[4];
 static void ko_ui_invalidate(void) { ko_ui_valid=0; ko_line_n=0;ko_fx_valid=0; ko_follow_a=~0u; }
+#if BOARD_SMK37
+/* SMK-37 Pro: encoders 5..8 are the parameter knobs (FM-1 K1..K4). */
+static void smk_k58(char *dst, const char *src, uint32_t cap)
+{
+    uint32_t i;
+    str_cpy(dst, src, cap);
+    for (i = 0; dst[i] && dst[i + 1]; i++)
+        if (dst[i] == 'K' && dst[i + 1] >= '1' && dst[i + 1] <= '4' &&
+            (i == 0 || dst[i - 1] == ' ' || dst[i - 1] == '/') &&
+            (dst[i + 2] == ' ' || dst[i + 2] == ':' || dst[i + 2] == '\0'))
+            dst[i + 1] = (char)(dst[i + 1] + 4);
+}
+#endif
 static void ko_line(uint32_t y, const char *s, uint16_t ink)
 {
     uint32_t i=0;
+#if BOARD_SMK37
+    char kb[64];
+    smk_k58(kb, s, sizeof kb);
+    s = kb;
+#endif
     while(i<ko_line_n && ko_lines[i].y!=y) i++;
     if(i<ko_line_n && ko_lines[i].ink==ink && str_len(s)<sizeof ko_lines[i].text && !memcmp(ko_lines[i].text,s,str_len(s)+1u)) return;
     if(i<20) { if(i==ko_line_n) ko_line_n++; ko_lines[i].y=(uint8_t)y;
@@ -390,6 +408,11 @@ static void ko_value(uint32_t y, const char *label, int32_t value)
 /* FX values redraw one geometry panel at a time; no bitmap controls. */
 static void ko_fx_panel(uint32_t slot,uint32_t width,const char *label,const char *value,const char *unit,int32_t amount,uint32_t maximum)
 {
+#if BOARD_SMK37
+    char kl[32];
+    smk_k58(kl, label, sizeof kl);
+    label = kl;
+#endif
     char signature[64];str_cpy(signature,label,sizeof signature);
     str_cpy(signature+str_len(signature),value,sizeof signature-str_len(signature));
     str_cpy(signature+str_len(signature),unit,sizeof signature-str_len(signature));

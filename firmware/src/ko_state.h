@@ -79,6 +79,12 @@ static int ko_kit(const track_t *t)
 static int32_t ko_pad(uint32_t key)
 {
     static const int8_t pad[27] = {0,16,1,17,2,18,3,4,19,5,20,6,7,21,8,22,9,23,10,11,24,12,25,13,14,26,15};
+#if BOARD_SMK37
+    if (key >= 27u && key < 32u)
+        return (int32_t)key;
+    if ((int32_t)key >= -5 && (int32_t)key < 0)
+        return 32 + (int32_t)key + 5;
+#endif
     return key < 27u ? pad[key] : -1;
 }
 

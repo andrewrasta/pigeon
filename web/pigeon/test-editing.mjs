@@ -3,6 +3,7 @@ import "./test-assembly.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import "./test.mjs";
 import { component, crc, inspect } from "./bank.js";
 import {
@@ -17,11 +18,10 @@ import {
   patternLength,
   scanChops,
 } from "./editing.js";
-const root = new URL("../../", import.meta.url).pathname;
-const native = new URL(
-  "../../build/gui-deps/pigeon-editor-native",
-  import.meta.url,
-).pathname;
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const native = fileURLToPath(
+  new URL("../../build/gui-deps/pigeon-editor-native", import.meta.url),
+);
 const built = spawnSync(
   process.env.CC || "cc",
   [

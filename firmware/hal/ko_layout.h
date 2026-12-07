@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Optional KO storage ABI 2. Keep in sync with tools/ko_bank.py. */
 #pragma once
+#include "fm1_cc.h"
 #ifndef FELUCCA_KO_STORAGE
 #define FELUCCA_KO_STORAGE 0
 #endif
@@ -10,7 +11,11 @@
 #define KO_GROW_LO 0x5F000u /* appended tail; earlier logical offsets remain fixed */
 #define KO_BANK_V05_SIZE 0x7D000u
 #define KO_BANK_BASE_SIZE 0x67000u
+#if BOARD_SMK37
+#define KO_BANK_CAPACITY 0x27000u /* 156 KiB in USRFLASH (0xC2000..0xE9FFF, skipping 0xD5000 metadata) */
+#else
 #define KO_BANK_CAPACITY (KO_BANK_BASE_SIZE+KO_EXTRA_HI-KO_GROW_LO)
+#endif
 #define KO_APP_DATA_HI 0x92000u /* cfg_tool and cfg retain their original last sector */
 #define KO_TOP_LO 0xEA000u
 #define KO_TOP_HI 0xFC000u
@@ -32,6 +37,16 @@ static inline unsigned ko_bank_phys(unsigned off, unsigned *avail)
 #ifdef FELUCCA_WEB
     if (web_bank_memory) { *avail=off<web_bank_capacity?web_bank_capacity-off:0;return 0x2000000u+off; }
 #endif
+#if BOARD_SMK37
+    static const unsigned lo[] = {0xC2000u, 0xD6000u};
+    static const unsigned size[] = {0x13000u, 0x14000u};
+    unsigned i;
+    for (i = 0; i < 2; i++) {
+        if (off < size[i]) { *avail = size[i]-off; return lo[i]+off; }
+        off -= size[i];
+    }
+    *avail = 0; return 0;
+#else
     /* Append: existing banks retain every original physical byte address. */
     static const unsigned lo[] = {0xA0000u, 0xB4000u, KO_APP_HI, KO_TOP_LO, KO_EXTRA_LO, KO_GROW_LO};
     static const unsigned size[] = {0x13000u, 0x28000u, KO_APP_DATA_HI-KO_APP_HI, KO_TOP_HI-KO_TOP_LO, KO_EXTRA_HI-KO_EXTRA_LO, KO_EXTRA_LO-KO_GROW_LO};
@@ -41,4 +56,5 @@ static inline unsigned ko_bank_phys(unsigned off, unsigned *avail)
         off -= size[i];
     }
     *avail = 0; return 0;
+#endif
 }

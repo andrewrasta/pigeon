@@ -3,7 +3,11 @@
  * new header, two rotating snapshot logs and one verified redo sector.
  * Caller supplies KM_READ, KM_WRITE, KM_ERASE, KM_BANK_READ, KM_BANK_PHYS,
  * KM_BUFFER (4096 RAM bytes), KM_CRC and KM_FEED. Never used during recording. */
+#if BOARD_SMK37
+#define KM_BASE 0xB1000u
+#else
 #define KM_BASE 0xE0000u
+#endif
 #define KM_MAGIC 0x314D4F4Bu
 #define KM_COMMIT 0x54494D43u
 #define KM_SECTOR 4096u

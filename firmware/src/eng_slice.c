@@ -965,6 +965,11 @@ static int32_t slice_keys(const track_t *t, uint32_t k)
     if (ko_song(t)) {
         ko_state_t *ks=ko_track_state(t);
         int32_t pad = ko_pad(k);
+#if BOARD_SMK37
+        if ((k >= 27u || (int32_t)k < 0) && pad >= 0 && ks->table[ks->current].n &&
+            (uint32_t)pad + ks->bank * KO_PADS >= ks->table[ks->current].n)
+            return SLC_BASE + t->p[P_ROOT] + (int32_t)(((uint32_t)pad + ks->bank * KO_PADS) % ks->table[ks->current].n);
+#endif
         return pad < 0 || (uint32_t)pad + ks->bank * KO_PADS >= ks->table[ks->current].n ?
             255 : SLC_BASE + t->p[P_ROOT] + pad + ks->bank * KO_PADS;
     }

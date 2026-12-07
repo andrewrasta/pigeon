@@ -3,7 +3,11 @@
 #ifndef KM_READ
 #define KM_READ(off,p,n) memcpy(p,KO_BANK_XIP(off),n)
 #define KM_WRITE(off,p,n) fl_write(off,(const uint8_t *)(p),n)
+#if BOARD_SMK37
+static int ko_move_erase(uint32_t off){uint32_t took;audio_silence();if(st_in_usrflash(off))st_stock_release();return fl_erase4k(off,&took);}
+#else
 static int ko_move_erase(uint32_t off){uint32_t took;audio_silence();return fl_erase4k(off,&took);}
+#endif
 #define KM_ERASE(off) ko_move_erase(off)
 #endif
 #define KM_BUFFER ((uint8_t *)cv_px)

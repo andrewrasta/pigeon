@@ -30,11 +30,26 @@
  *   ldr_progress(done, total)
  * plus the ota.c hooks (frames, time, idle). */
 #define LDR_APP_LO 0x4000u
+#if BOARD_SMK37
+/* SMK-37 Pro: app area up to the stock PRCT end; records only in the VM, so ldr_records_drop can never
+ * erase BTIF / USRTRIM (0xC0000..0xC1FFF, the key calibration) or anything above */
+#define LDR_APP_HI 0x9D000u
+#define LDR_REC_LO 0x9D000u
+#define LDR_REC_HI 0xC0000u
+/* records are dropped in the whole VM, where the stock app may have staged its own (its staging address is only
+ * known at run time): the store there holds only Felucca's objects (commit records at +0, user samples are in
+ * USRFLASH 0xC2000.., outside this window), so no skipped range */
+#define LDR_DATA_LO 0u
+#define LDR_DATA_HI 0u
+_Static_assert(LDR_APP_HI <= LDR_REC_LO && LDR_REC_HI <= 0xC0000u && LDR_APP_LO >= 0x4000u,
+               "SMK loader windows must stay below BTIF / USRTRIM and above the head");
+#else
 #define LDR_APP_HI 0x93000u
 #define LDR_REC_LO 0x93000u                     /* update records live above the app ... */
 #define LDR_REC_HI 0xFC000u                     /* ... and below Felucca's globals (Felucca's records: 0xE4F00, */
 #define LDR_DATA_LO 0x97000u                    /* the stock firmware's: 0xE8F00), never in Felucca's store, whose */
 #define LDR_DATA_HI 0xE0000u                    /* bytes (user samples) the host writes */
+#endif
 #define LDR_NSEC ((LDR_APP_HI - LDR_APP_LO) >> 12)
 #include "../hal/ko_layout.h"
 
@@ -179,6 +194,7 @@ static int ldr_session(void)
     /* 2b. the whole package first: nothing is erased for a damaged one */
     if ((rc = ldr_check(fl_off, fl_size, want, sc, sec)) != 0)
         return rc;
+#if !BOARD_SMK37
     /* A checksum-protected package descriptor authorizes this exact layout.
      * No device-stored length can move the erase boundary. */
     if (ota_read(fl_off+LDR_APP_LO+KO_LAYOUT_ENTRY,sec,32)) return -7;
@@ -203,9 +219,14 @@ static int ldr_session(void)
        KO_BANK_BASE_SIZE+(extra_layout?KO_EXTRA_HI-extra_start:0u))return -15;
     if (ko_layout && (mark = ldr_pkg_marker(fl_off, sec, key)) < 0) return mark;
     if(extra_layout && (!mark || ota_rd32(sec+(PIGEON_MARK_OFF&0x1FFu)+8)>extra_start-0x5000u))return -14;
+#else
+    (void)ko_layout; (void)extra_layout; (void)extra_start; (void)mark; (void)open;
+    (void)ldr_pkg_marker; (void)ldr_uncommit;
+#endif
     /* 3. app area, sector by sector */
     for (uint32_t order = 0; order < LDR_NSEC; order++) {
         s = LDR_APP_LO + order * 0x1000u;
+#if !BOARD_SMK37
         /* Commit sector last; the intervening KOPOOL2 sectors remain untouched. */
         if (mark) {
             if (order == LDR_NSEC - 1u) s = PIGEON_MARK_SEC;
@@ -217,6 +238,7 @@ static int ldr_session(void)
         if(extra_layout && s>=extra_start && s<KO_EXTRA_HI) {
             done+=0x1000u;ldr_progress(done,LDR_APP_HI-LDR_APP_LO);continue;
         }
+#endif
         uint32_t again;
         for (again = 0;; again++) {                      /* as checked in 2b, else read it again */
             for (k = 0; k < 0x1000u; k += 512u)
@@ -230,7 +252,9 @@ static int ldr_session(void)
         if (ldr_fread(s, cur, 0x1000u))
             return -8;
         if (!ota_memeq(sec, cur, 0x1000u)) {
+#if !BOARD_SMK37
             if (mark && s != PIGEON_MARK_SEC && (rc = ldr_uncommit(cur, &open)) != 0) return rc;
+#endif
             uint32_t tries;
             for (tries = 0; tries < 2u; tries++) {
                 if (ldr_erase(s))
@@ -259,7 +283,9 @@ static int ldr_session(void)
         uint8_t r[80];
         if (s - 0x1000u >= LDR_DATA_LO && s - 0x1000u < LDR_DATA_HI)
             continue;                                    /* Felucca's store: user data that may look like one */
+#if !BOARD_SMK37
         if (s-0x1000u >= KO_TOP_LO && s-0x1000u < KO_TOP_HI) continue;
+#endif
         if (ldr_fread(s - 0x100u, r, 80))
             break;
         if (ota_rd16(r + 6) == 0x5441u && ota_rd16(r) && ota_rd16(r) == ota_crc16(r + 2, 78, 0))

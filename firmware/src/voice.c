@@ -744,7 +744,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         if (!env && !m.amp0 && v->stage == 2 && !e->sampled)
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
+#if BOARD_SMK37 && FELUCCA_SAMPLER_ONLY
+        pitch = v->pitch_cur + tune + bend16 + ((lfo * (p[P_LD_PIT] + (int32_t)(t->mw >> 2)) * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+#else
         pitch = v->pitch_cur + tune + bend16 + ((lfo * p[P_LD_PIT] * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+#endif
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
         m.fine = v->fine + tune_fine + bend_fine;

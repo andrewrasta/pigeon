@@ -20,7 +20,10 @@ The three SDK files (uboot.boot, cfg_tool.bin, eq_cfg_hw.bin) are Apache-2.0, no
 ship LICENSES/Apache-2.0.txt with every package (LICENSING.md; make_site.py and
 build.py --release do).
 
-  fm1pkg_make.py APP.bin OTA.bin OUT.fwsc [--product FM-1_9XY] [--key 0x980F]
+  fm1pkg_make.py APP.bin OTA.bin OUT.fwsc [--board fm1|smk37] [--product FM-1_9XY] [--key 0x980F]
+
+--board smk37 (SMK-37 Pro, same AC791N, SPL and loader) selects the SMK flash layout: PRCT
+0x9D000 and the stock v016 region table (VM, BTIF, USRTRIM, USRFLASH, USR).
 """
 import argparse
 import os
@@ -44,6 +47,36 @@ COMP_OFF = MARK_OFF + 20
 APP_CRC_FIXED = 0x4352
 
 FLASH_SIZE = 0x93000
+BOARD = "fm1"
+# the region descriptors after app.bin / cfg_tool.bin: (offset, size, flags, resvd, index, name16 or name).
+# The offsets are ABSOLUTE flash offsets. The 16 name bytes after the names are SDK packer fields.
+REGIONS = {
+    "fm1": [(0x93000, 352256, 0x12, 0x80, 0, bytes.fromhex("564d00ffffffffffffffffff00800000")),     # VM
+            (0, None, 0x92, 0x82, 0, bytes.fromhex("5052435400ffffffffffffff434f4445")),         # PRCT = FLASH_SIZE
+            (0xE9000, 0x1000, 0x92, 0x80, 0, bytes.fromhex("4254494600ffffffffffffff4155544f")),  # BTIF
+            (0xEA000, 0x12000, 0x92, 0x81, 1, "USR")],
+    # SMK-37 Pro v016, as the stock package's region table
+    "smk37": [(0x9D000, 0x23000, 0x12, 0x81, 0, bytes.fromhex("564d00ffffffffffffffffff00800000")),    # VM
+              (0, None, 0x92, 0x82, 0, bytes.fromhex("5052435400ffffffffffffff434f4445")),        # PRCT = FLASH_SIZE
+              (0xC0000, 0x1000, 0x92, 0x82, 0, bytes.fromhex("4254494600ffffffffffffff4155544f")), # BTIF
+              (0xC1000, 0x1000, 0x92, 0x81, 0, bytes.fromhex("5553525452494d00ffffffffffffffff")), # USRTRIM
+              (0xC2000, 0x29000, 0x92, 0x81, 0, bytes.fromhex("555352464c41534800ffffffffffffff")), # USRFLASH
+              (0xF4000, 0xA000, 0x92, 0x81, 1, "USR")],
+}
+# per board: (FLASH_SIZE = PRCT = the end of what the update loader writes, APP_SLOT, default product)
+BOARDS = {"fm1": (0x93000, 0x8DFBC, "FM-1_900"),
+          "smk37": (0x9D000, 0x97400, "SMK-37 Pro_900")}   # SMK: the stock app is 0x974B8; build.py sets app.ld XIP
+
+
+def set_board(board):
+    """select the flash layout of a board ("fm1" default, "smk37")"""
+    global BOARD, FLASH_SIZE, APP_SLOT
+    if board not in BOARDS:
+        raise SystemExit(f"fm1pkg_make: unknown board {board!r} (fm1, smk37)")
+    BOARD = board
+    FLASH_SIZE, APP_SLOT, _ = BOARDS[board]
+
+
 KEY = 0x980F
 # flash header: JieLi SDK defaults (burner_size 544, VID "0.01", flash_size 0xFF000,
 # fs_ver 0x10, PID "AC791N_STORY"), plain, without its CRC
@@ -210,7 +243,9 @@ def flash_image(app, key, ko_storage=False):
         enc(head, o, 32)
     f[0:len(head)] = head
     # ---- app area (plain first, then SFC)
-    app_slot = KO_APP_SLOT if ko_storage else APP_SLOT
+    app_slot = KO_APP_SLOT if (ko_storage and BOARD == "fm1") else APP_SLOT
+    if BOARD == "smk37" and has_stub(app):
+        app = app[STUB_LEN:]
     if len(app) > app_slot:
         raise SystemExit(f"app is {len(app)} B, the slot is {app_slot} B")
     if has_stub(app) and not ko_storage:
@@ -223,11 +258,9 @@ def flash_image(app, key, ko_storage=False):
     ents = [entry(crc16(app), 0x120, app_slot, 0x82, 0xFF, 0, "app.bin"),
             entry(crc16(cfg_tool), 0x120 + app_slot, len(cfg_tool), 0x82, 0xFF, 0, "cfg_tool.bin"),
             # region descriptors; the bytes after the names are SDK packer fields (VM size, "CODE", "AUTO")
-            entry(0xFFFF, 0x93000, 352256, 0x12, 0x80, 0, bytes.fromhex("564d00ffffffffffffffffff00800000")),
-            entry(0xFFFF, 0, FLASH_SIZE, 0x92, 0x82, 0, bytes.fromhex("5052435400ffffffffffffff434f4445")),
-            entry(0xFFFF, 0xE9000, 0x1000, 0x92, 0x80, 0, bytes.fromhex("4254494600ffffffffffffff4155544f")),
-            entry(0xFFFF, 0xEA000, 0x12000, 0x92, 0x81, 1, "USR")]
-    if ko_storage:
+            *(entry(0xFFFF, o, FLASH_SIZE if sz is None else sz, fl, rs, ix, nm)
+              for o, sz, fl, rs, ix, nm in REGIONS[BOARD])]
+    if ko_storage and BOARD == "fm1":
         ents[-1] = entry(0xFFFF, 0xEA000, 0x12000, 0x92, 0x81, 0, "USR")
         ents.append(entry(0xFFFF, KO_APP_HI, 0x92000-KO_APP_HI, 0x92, 0x81, 1, "KOPOOL2"))
         if has_stub(app):
@@ -240,7 +273,7 @@ def flash_image(app, key, ko_storage=False):
     cfg_body = eq_e + eq
     cfg = entry(crc16(cfg_body), 0x20, 0x20 + len(cfg_body), 0x83, 0xFF, 1, "cfg") + cfg_body
     region = bytearray(area + cfg)
-    if ko_storage and len(region) > KO_APP_HI-0x4000:
+    if ko_storage and BOARD == "fm1" and len(region) > KO_APP_HI-0x4000:
         raise SystemExit("KO package crosses the reclaimed application boundary")
     sfc(region, 0, len(region), 0, key)
     f[0x4000:0x4000 + len(region)] = region
@@ -292,12 +325,15 @@ def main():
     ap.add_argument("app", type=Path)
     ap.add_argument("ota", type=Path)
     ap.add_argument("out", type=Path)
-    ap.add_argument("--product", default="FM-1_900")
+    ap.add_argument("--board", choices=sorted(BOARDS), default="fm1")
+    ap.add_argument("--product", help="package identity (default: FM-1_900; smk37: SMK-37 Pro_900)")
     ap.add_argument("--key", type=lambda s: int(s, 0), default=KEY)
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     a = ap.parse_args()
     global SDK
     SDK = a.sdk
+    set_board(a.board)
+    a.product = a.product or BOARDS[a.board][2]
     pkg = ufw(flash_image(a.app.read_bytes(), a.key), a.ota.read_bytes(), a.product)
     a.out.write_bytes(pkg)
     print(f"package {a.out}: {len(pkg)} B, identity {a.product}, chip key {a.key:#06x}")

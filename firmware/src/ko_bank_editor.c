@@ -55,7 +55,7 @@ static int ko_bank_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
         ko_upload_total=0; ko_metadata_next=0; ko_bank_active=0; ko_pcm_reset();
         for (uint32_t k=0;k<SMP_USER_SLOTS;k++) {
             usr_nz[k]=0; memset(usr_zone[k],0,sizeof usr_zone[k]); slc_user_scan(k,0);
-            if (st_erase(SMP_USER_BASE+k*SMP_USER_SIZE)) { ed_b(4); return 1; }
+            if (SMP_USER_HAS(k) && st_erase(SMP_USER_BASE+k*SMP_USER_SIZE)) { ed_b(4); return 1; }
         }
         smp_user_gen++; ed_b(0); return 1;
     }

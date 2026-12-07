@@ -148,6 +148,9 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("github.com/TheShrimpBlimp/fm1-ko-sampler", y, T_MID, draw);
 #endif
     y = menu_text("github.com/hugelton/Felucca", y, T_MID, draw);
+#if BOARD_SMK37
+    y = menu_text("Ported to the M-Vave SMK-37 by andrii.tsyhanok (ra5ta).", y + 4, T_MID, draw);
+#endif
     return y + 4;
 }
 static int32_t menu_scroll_max(void)
